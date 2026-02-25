@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Attendance TXT 📄</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="main-container">
+        <div class="glass-container page-container">
+            <a href="/home" class="back-link">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" width="20" height="20">
+                  <path fill-rule="evenodd" d="M12.79 5.23a.75.75 0 01-.02 1.06L8.832 10l3.938 3.71a.75.75 0 11-1.04 1.08l-4.5-4.25a.75.75 0 010-1.08l4.5-4.25a.75.75 0 011.06.02z" clip-rule="evenodd" />
+                </svg>
+                <span>Home</span>
+            </a>
+
+            <h2>Attendance Record 📄</h2>
+
+            <div class="page-animate">
+                <div id="attendance-container" class="glass-box" style="padding: 30px;">
+                    <!-- Metadata will be injected here -->
+                    <div id="attendance-metadata" class="attendance-meta"></div>
+                    
+                    <!-- Table will be injected here -->
+                    <div id="attendance-table-container"></div>
+                    
+                    <!-- Fallback message -->
+                    <div id="fallback-message" style="display: none; text-align: center; padding: 20px;"></div>
+
+                    <div class="button-group" style="margin-top: 20px;">
+                        <button onclick="copyTable()">📋 Copy Attendance</button>
+                        <button onclick="clearAttendance()" class="danger">🧹 Clear Attendance</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+<!-- TOAST -->
+<div id="toast">Copied to clipboard ✅</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const helpfulMessage = `
+        📄 Attendance record is empty.
+        <br><br>
+        <strong>How to generate a record:</strong>
+        <ol style="text-align: left; max-width: 400px; margin: 15px auto; padding-left: 20px;">
+            <li>Go to the 'Live Attendance' page.</li>
+            <li>Start a session (enter Subject & Period).</li>
+            <li>Let the camera detect students.</li>
+            <li>Stop the session.</li>
+            <li>Click 'Export TXT'.</li>
+        </ol>
+        The generated attendance will appear here.`;
+
+    const buttons = document.querySelector(".button-group");
+    buttons.style.display = 'none'; // Hide buttons by default
+
+    fetch("/attendance-txt")
+    .then(res => {
+        if (!res.ok) {
+            throw new Error(`Server responded with status: ${res.status}`);
+        }
+        return res.json();
+    })
+    .then(data => {
+        if (data.error || !data.students || data.students.length === 0) {
+            showFallbackMessage(helpfulMessage);
+            return; // Buttons remain hidden
+        }
+        
+        // --- Data is valid, show content ---
+        buttons.style.display = 'flex'; // Show buttons
+
+        const metadataContainer = document.getElementById("attendance-metadata");
+        const tableContainer = document.getElementById("attendance-table-container");
+
+        metadataContainer.innerHTML = `
+            <div class="meta-item"><span>Subject:</span> <strong>${data.subject}</strong></div>
+            <div class="meta-item"><span>Period:</span> <strong>${data.period}</strong></div>
+            <div class="meta-item"><span>Date:</span> <strong>${data.date}</strong></div>
+            <div class="meta-item"><span>Total Present:</span> <strong class="tag green">${data.total_present}</strong></div>
+        `;
+
+        let tableHTML = '<table class="attendance-table"><thead><tr><th>#</th><th>Name</th><th>Roll Number</th></tr></thead><tbody>';
+        data.students.forEach((student, index) => {
+            tableHTML += `<tr><td>${index + 1}</td><td>${student.name}</td><td>${student.roll}</td></tr>`;
+        });
+        tableHTML += '</tbody></table>';
+        tableContainer.innerHTML = tableHTML;
+    })
+    .catch(err => {
+        showFallbackMessage(helpfulMessage);
+        console.error("Fetch error:", err);
+    });
+});
+
+function showFallbackMessage(message) {
+    document.getElementById("fallback-message").innerHTML = message;
+    document.getElementById("fallback-message").style.display = 'block';
+    document.getElementById("attendance-metadata").style.display = 'none';
+    document.getElementById("attendance-table-container").style.display = 'none';
+}
+
+
+function copyTable() {
+    const table = document.querySelector(".attendance-table");
+    if (!table || getComputedStyle(table).display === 'none') {
+        const fallbackText = document.getElementById("fallback-message").innerText;
+        navigator.clipboard.writeText(fallbackText).then(() => showToast("Message copied!"));
+        return;
+    }
+
+    let text = "";
+    const meta = document.getElementById('attendance-metadata');
+    if (meta) {
+        text += meta.innerText.replace(/\t/g, ' - ') + '\n\n';
+    }
+
+    text += "Name\tRoll Number\n";
+    const rows = Array.from(table.querySelectorAll("tbody tr"));
+    rows.forEach(row => {
+        const rowData = Array.from(row.querySelectorAll("td")).map(td => td.innerText);
+        text += `${rowData[1]}\t${rowData[2]}\n`;
+    });
+
+    navigator.clipboard.writeText(text).then(() => {
+        showToast("Attendance copied!");
+    });
+}
+
+function showToast(message = "Copied to clipboard ✅") {
+    const toast = document.getElementById("toast");
+    toast.innerText = message;
+    toast.classList.add("show");
+    setTimeout(() => toast.classList.remove("show"), 2200);
+}
+
+function clearAttendance() {
+    if (!confirm("Are you sure you want to permanently clear the attendance record? This action cannot be undone.")) {
+        return;
+    }
+
+    fetch("/clear-attendance-txt", { method: "POST" })
+    .then(res => res.json())
+    .then(() => {
+        window.location.reload(); // Easiest way to reset the view
+    }).catch(err => {
+        alert("Failed to clear attendance. Please check the server.");
+        console.error("Clear error:", err);
+    });
+}
+</script>
+<script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+

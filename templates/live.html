@@ -1,0 +1,391 @@
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Live Attendance</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <style>
+        .live-container {
+            display: grid;
+            grid-template-columns: 2.2fr 1.2fr;
+            gap: 24px;
+            width: 100%;
+            max-width: 1200px;
+            margin: auto;
+        }
+        .camera-box {
+            background: #000;
+            border-radius: 14px;
+            overflow: hidden;
+            position: relative;
+            box-shadow: 0 15px 40px rgba(0,0,0,0.2);
+            min-height: 480px; /* Ensure box has height */
+        }
+        .camera-box img {
+            width: 100%;
+            display: block;
+        }
+        /* Safely hide the video feed element without affecting layout */
+        .camera-box img.hidden {
+            visibility: hidden;
+        }
+        .overlay {
+            position: absolute;
+            bottom: 12px;
+            left: 12px;
+            background: rgba(0,0,0,0.65);
+            color: #fff;
+            padding: 8px 14px;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+        }
+        .side-panel {
+            background: rgba(255, 255, 255, 0.6);
+            border-radius: 14px;
+            padding: 24px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.12);
+            display: flex;
+            flex-direction: column;
+            border: 1px solid rgba(255,255,255,0.4);
+        }
+        .side-panel h3 {
+            margin: 0 0 14px;
+            font-size: 18px;
+            font-weight: 600;
+            color: #111827;
+        }
+        .side-panel input {
+            width: 100%;
+            padding: 12px;
+            margin-bottom: 12px;
+            font-size: 15px;
+            border-radius: 8px;
+            border: 1px solid #cbd5e1;
+        }
+        .side-panel input:focus {
+            outline: none;
+            border-color: #6366f1;
+        }
+        .side-panel button {
+            width: 100%;
+            padding: 13px;
+            margin-top: 8px;
+            font-size: 15px;
+            border-radius: 10px;
+            border: none;
+            cursor: pointer;
+            font-weight: 600;
+            transition: transform .1s ease, box-shadow .1s ease;
+        }
+        .side-panel button:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 16px rgba(0,0,0,0.15);
+        }
+        .btn-start { background: linear-gradient(135deg, #4f46e5, #6366f1); color: #fff; }
+        .btn-stop  { background: linear-gradient(135deg, #ef4444, #dc2626); color: #fff; }
+        .btn-export{ background: linear-gradient(135deg, #22c55e, #16a34a); color: #fff; }
+        .detected-list {
+            margin-top: 14px;
+            padding-left: 0;
+            list-style: none;
+            max-height: 260px;
+            overflow-y: auto;
+            border-top: 1px solid #e5e7eb;
+        }
+        .detected-list li {
+            padding: 10px 6px;
+            border-bottom: 1px dashed #e5e7eb;
+            font-size: 14px;
+            display: flex;
+            justify-content: space-between;
+            color: #111827;
+        }
+        .detected-list .roll-number {
+            font-weight: 600;
+            color: #4f46e5;
+        }
+        .btn-refresh { background: #3b82f6; color: #fff; margin-bottom: 12px !important; }
+        .btn-refresh:hover { background: #2563eb !important; }
+        
+        .camera-settings {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 12px;
+            align-items: center;
+        }
+        .camera-settings select {
+            flex-grow: 1;
+            padding: 12px;
+            font-size: 15px;
+            border-radius: 8px;
+            border: 1px solid #cbd5e1;
+        }
+         .camera-settings button {
+            padding: 12px 16px;
+            font-size: 14px;
+            flex-shrink: 0;
+         }
+        @media (max-width: 900px) {
+            .live-container { grid-template-columns: 1fr; }
+        }
+
+        body.dark .side-panel {
+            background: rgba(15, 23, 42, 0.65);
+            border: 1px solid rgba(255,255,255,0.08);
+            color: #e5e7eb;
+        }
+
+        body.dark .side-panel h3 {
+            color: #fff;
+        }
+
+        body.dark .detected-list {
+            border-top: 1px solid rgba(255,255,255,0.08);
+        }
+
+        body.dark .detected-list li {
+            border-bottom: 1px dashed rgba(255,255,255,0.08);
+            color: #e5e7eb;
+        }
+
+        body.dark .detected-list .roll-number {
+            color: #a5b4fc;
+        }
+
+    </style>
+</head>
+<body>
+    <div class="main-container">
+        <div class="glass-container page-container">
+            <a href="/home" class="back-link">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" width="20" height="20">
+                  <path fill-rule="evenodd" d="M12.79 5.23a.75.75 0 01-.02 1.06L8.832 10l3.938 3.71a.75.75 0 11-1.04 1.08l-4.5-4.25a.75.75 0 010-1.08l4.5-4.25a.75.75 0 011.06.02z" clip-rule="evenodd" />
+                </svg>
+                <span>Home</span>
+            </a>
+
+            <h2>🎥 Live Attendance</h2>
+
+            <div class="live-container">
+                <div class="camera-box">
+                    <img id="videoFeed" src="" alt="Live camera feed will appear here when a session is started." class="hidden">
+                    <div class="overlay" id="cameraStatus">Camera Idle</div>
+                </div>
+
+                <div class="side-panel">
+                    <h3>Session Details</h3>
+                    <input type="text" id="subject" placeholder="Subject Name">
+                    <input type="text" id="period" placeholder="Period Number">
+                    
+                    <button class="btn-start" onclick="startAttendance()">▶ Start Attendance</button>
+                    <button class="btn-stop" onclick="stopAttendance()" disabled>⏹ Stop Attendance</button>
+                    <button class="btn-export" onclick="exportAttendance()" disabled>📄 Export TXT</button>
+                    <div id="statusBox" class="status idle">Enter details and start a session.</div>
+                    <h3 style="margin-top:20px;">Detected Students</h3>
+                    <ul id="detectedList" class="detected-list"></ul>
+                </div>
+            </div>
+        </div>
+    </div>
+
+<script>
+let statusTimer = null;
+let currentSessionKey = null;
+
+// UI Elements
+const subjectInput = document.getElementById("subject");
+const periodInput = document.getElementById("period");
+const videoFeed = document.getElementById("videoFeed");
+const startBtn = document.querySelector(".btn-start");
+const stopBtn = document.querySelector(".btn-stop");
+const exportBtn = document.querySelector(".btn-export");
+const cameraStatusOverlay = document.getElementById("cameraStatus");
+
+// Set initial camera status
+cameraStatusOverlay.innerText = "Camera Idle";
+
+
+function getSessionPayload() {
+    const subject = subjectInput.value.trim();
+    const period = periodInput.value.trim();
+    if (!subject || !period) {
+        alert("Subject and Period are required.");
+        return null;
+    }
+    return { subject, period };
+}
+
+function setUIState(is_running) {
+    subjectInput.disabled = is_running;
+    periodInput.disabled = is_running;
+    startBtn.disabled = is_running;
+    stopBtn.disabled = !is_running;
+    // Export button is managed separately now
+}
+
+function startAttendance() {
+    const payload = getSessionPayload();
+    if (!payload) return;
+
+    payload.camera = localStorage.getItem("liveCamera") || "0"; // Get from localStorage as set in settings
+    payload.tolerance = localStorage.getItem("sensitivity") || 0.6;
+
+    setUIState(true);
+    exportBtn.disabled = true; // Disable export when starting
+    setStatus("Starting session...", "running");
+    cameraStatusOverlay.innerText = "Starting...";
+
+    fetch("/start-attendance", {
+        method: "POST",
+        headers: {"Content-Type":"application/json"},
+        body: JSON.stringify(payload)
+    })
+    .then(res => res.json())
+    .then(data => {
+        if (data.error) {
+            alert(`Error: ${data.error}`);
+            setUIState(false);
+            setStatus("Failed to start.", "stopped");
+            cameraStatusOverlay.innerText = "Failed";
+            return;
+        }
+        currentSessionKey = data.session_key;
+        videoFeed.src = `/video-feed?session_key=${currentSessionKey}`;
+        videoFeed.classList.remove("hidden"); // Show the video feed
+        cameraStatusOverlay.innerText = "LIVE";
+        startPolling();
+    }).catch(err => {
+        alert("Failed to start attendance. Is the server running?");
+        console.error(err);
+        setUIState(false);
+        setStatus("Server connection error.", "stopped");
+        cameraStatusOverlay.innerText = "Error";
+    });
+}
+
+function stopAttendance() {
+    const payload = getSessionPayload();
+    if (!payload) {
+        // Fallback if inputs are cleared, though UI should prevent this
+        alert("Session details are missing.");
+        return;
+    }
+    
+    stopPolling(); // Stop polling immediately
+    setStatus("Stopping session...", "idle");
+    cameraStatusOverlay.innerText = "Stopping...";
+
+    fetch("/stop-attendance", {
+        method:"POST",
+        headers: {"Content-Type":"application/json"},
+        body: JSON.stringify({ subject: payload.subject, period: payload.period }) // Ensure payload is just for stopping
+    })
+    .then(res => res.json())
+    .then(data => {
+        setStatus(`Stopped. Total detected: ${data.total}`, "idle");
+        exportBtn.disabled = false; // Enable export after stopping
+    }).catch(err => {
+        console.error(err);
+        setStatus("Error stopping session.", "stopped");
+    }).finally(() => {
+        cameraStatusOverlay.innerText = "IDLE";
+        videoFeed.src = ""; // Clear feed
+        videoFeed.classList.add("hidden"); // Hide the video feed
+        currentSessionKey = null;
+        setUIState(false);
+    });
+}
+
+function exportAttendance() {
+    const payload = getSessionPayload();
+    if (!payload) return;
+
+    fetch("/export-attendance", {
+        method:"POST",
+        headers: {"Content-Type":"application/json"},
+        body: JSON.stringify(payload)
+    })
+    .then(res => res.json())
+    .then(data => alert(data.message || data.error || "Report generated."));
+}
+
+function setStatus(text, cls) {
+    const box = document.getElementById("statusBox");
+    box.innerText = text;
+    box.className = "status " + cls;
+}
+
+function startPolling() {
+    if (statusTimer) clearInterval(statusTimer);
+    statusTimer = setInterval(fetchLiveStatus, 1200);
+}
+
+function stopPolling() {
+    clearInterval(statusTimer);
+    statusTimer = null;
+}
+
+function fetchLiveStatus() {
+    if (!currentSessionKey) return; // Don't poll without a session
+
+    fetch(`/live-status?session_key=${currentSessionKey}`)
+    .then(res => res.json())
+    .then(data => {
+        // Update status message
+        let statusClass = "running";
+        if (data.status.includes("✅")) statusClass = "detected";
+        else if (data.status.includes("❌")) statusClass = "unknown";
+        else if (data.status.includes("Error")) statusClass = "stopped";
+        setStatus(data.status, statusClass);
+
+        // Update student list
+        const list = document.getElementById("detectedList");
+        list.innerHTML = ""; // Clear and redraw
+        data.present.forEach(item => {
+            const li = document.createElement("li");
+            li.innerHTML = `<span class="student-name">${item.name}</span><span class="roll-number">${item.roll}</span>`;
+            list.appendChild(li);
+        });
+
+        // If server says session is no longer running, stop everything
+        if (!data.is_running && statusTimer) {
+            stopPolling();
+            setStatus("Session ended by server.", "idle");
+            cameraStatusOverlay.innerText = "IDLE";
+            videoFeed.src = "";
+            videoFeed.classList.add("hidden"); // Hide the video feed
+            currentSessionKey = null;
+            setUIState(false);
+            exportBtn.disabled = false; // Also enable export if server ends it
+        }
+    }).catch(err => {
+        console.error("Polling error:", err);
+        stopPolling();
+        setStatus("Connection lost to server.", "stopped");
+        setUIState(false);
+    });
+}
+
+// Initial UI State
+document.addEventListener("DOMContentLoaded", () => {
+    setUIState(false);
+    exportBtn.disabled = true;
+});
+
+
+window.addEventListener('beforeunload', function (e) {
+    if (currentSessionKey) {
+        const payload = getSessionPayload();
+        if (payload) {
+            const blob = new Blob([JSON.stringify(payload)], { type: 'application/json; charset=UTF-8' });
+            navigator.sendBeacon('/stop-attendance', blob);
+        }
+    }
+});
+</script>
+<script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+</body>
+</html>

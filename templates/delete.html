@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Delete Student</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <style>
+        .delete-box {
+            max-width: 420px;
+            margin: auto;
+            background: rgba(255, 255, 255, 0.6);
+            padding: 32px;
+            border-radius: 14px;
+            box-shadow: 0 14px 35px rgba(0,0,0,0.08);
+            text-align: center;
+            border: 1px solid rgba(255,255,255,0.4);
+        }
+        body.dark .delete-box {
+            background: rgba(15, 23, 42, 0.65);
+            border: 1px solid rgba(255,255,255,0.08);
+        }
+        .warning {
+            color: #e74c3c;
+            margin-bottom: 20px;
+            font-weight: 500;
+        }
+        body.dark .warning {
+            color: #facc15;
+        }
+        .delete-box input {
+            width: 100%;
+            padding: 13px;
+            margin-bottom: 15px;
+            border-radius: 10px;
+            border: 1px solid #ccc;
+            font-size: 15px;
+            text-align: center;
+        }
+        .delete-box input:focus {
+            outline: none;
+            border-color: #e74c3c;
+            box-shadow: 0 0 0 3px rgba(231, 76, 60, 0.2);
+        }
+        .delete-box button {
+            width: 100%;
+            padding: 13px;
+            background: linear-gradient(135deg, #ef4444, #dc2626);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        .delete-box button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 25px rgba(239, 68, 68, 0.4);
+        }
+    </style>
+</head>
+
+<body>
+    <div class="main-container">
+        <div class="glass-container page-container">
+            <a href="/home" class="back-link">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" width="20" height="20">
+                  <path fill-rule="evenodd" d="M12.79 5.23a.75.75 0 01-.02 1.06L8.832 10l3.938 3.71a.75.75 0 11-1.04 1.08l-4.5-4.25a.75.75 0 010-1.08l4.5-4.25a.75.75 0 011.06.02z" clip-rule="evenodd" />
+                </svg>
+                <span>Home</span>
+            </a>
+
+            <h2>Delete Student 🗑️</h2>
+
+            <div class="delete-box">
+
+                <p class="warning">
+                    ⚠️ This action will permanently delete the student's data, including their registration photo. This cannot be undone.
+                </p>
+
+                <input
+                    type="text"
+                    id="roll"
+                    placeholder="Enter Roll Number to Delete"
+                    required
+                >
+
+                <button onclick="deleteStudent()">
+                    🗑️ Delete Student
+                </button>
+
+                <p id="status" class="status idle" style="margin-top: 20px;">
+                    Waiting for input...
+                </p>
+            </div>
+        </div>
+    </div>
+
+<script>
+function deleteStudent() {
+    const roll = document.getElementById("roll").value.trim();
+    const statusEl = document.getElementById("status");
+
+    if (!roll) {
+        statusEl.innerText = "❌ Please enter a roll number.";
+        statusEl.className = "status unknown";
+        return;
+    }
+
+    const confirmDelete = confirm(
+        `ARE YOU ABSOLUTELY SURE?\n\nYou are about to permanently delete all data for Roll No: ${roll}.`
+    );
+
+    if (!confirmDelete) {
+        statusEl.innerText = "❎ Delete operation cancelled.";
+        statusEl.className = "status idle";
+        return;
+    }
+
+    statusEl.innerText = `Deleting ${roll}...`;
+    statusEl.className = "status running";
+
+    fetch("/delete-student", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ roll: roll })
+    })
+    .then(res => res.json())
+    .then(data => {
+        statusEl.innerText = data.message;
+
+        if (data.status === 'success') {
+            statusEl.className = "status detected"; // Using 'detected' for green success color
+            document.getElementById("roll").value = "";
+        } else {
+            statusEl.className = "status stopped"; // Using 'stopped' for red error color
+        }
+    })
+    .catch((err) => {
+        statusEl.innerText = "❌ An error occurred. Please check the server.";
+        statusEl.className = "status stopped";
+        console.error("Delete error:", err);
+    });
+}
+</script>
+<script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+</body>
+</html>

@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Attendance Data</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <style>
+        .table-container {
+            width: 100%;
+            max-width: 1200px;
+            margin: auto;
+            background: rgba(255, 255, 255, 0.6);
+            padding: 24px;
+            border-radius: 14px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            overflow-x: auto;
+            border: 1px solid rgba(255,255,255,0.4);
+        }
+
+        body.dark .table-container {
+            background: rgba(15, 23, 42, 0.65);
+            border: 1px solid rgba(255,255,255,0.08);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th, td {
+            padding: 12px 15px;
+            text-align: left;
+            border-bottom: 1px solid rgba(0,0,0,0.08);
+        }
+
+        th {
+            background-color: rgba(255,255,255,0.3);
+            font-weight: 600;
+        }
+
+        tr:last-child td {
+            border-bottom: none;
+        }
+
+        tr:hover {
+            background-color: rgba(255,255,255,0.2);
+        }
+
+        body.dark th, body.dark td {
+            border-bottom: 1px solid rgba(255,255,255,0.08);
+        }
+
+        body.dark th {
+            background-color: rgba(255,255,255,0.05);
+        }
+
+        body.dark tr:hover {
+            background-color: rgba(255,255,255,0.04);
+        }
+
+
+        .actions {
+            text-align: right;
+            margin-bottom: 15px;
+        }
+
+        .delete-btn {
+            background: linear-gradient(135deg, #ef4444, #dc2626);
+            color: white;
+            border: none;
+            padding: 8px 14px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            transition: all 0.2s;
+        }
+
+        .delete-btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 15px rgba(239, 68, 68, 0.4);
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 40px;
+            font-weight: 500;
+            color: #6b7280;
+        }
+
+        .subject {
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 13px;
+            font-weight: 600;
+            color: white;
+            background: #16a34a;
+        }
+
+        .period {
+            background: #2563eb;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="main-container">
+        <div class="glass-container page-container">
+            <a href="/home" class="back-link">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" width="20" height="20">
+                  <path fill-rule="evenodd" d="M12.79 5.23a.75.75 0 01-.02 1.06L8.832 10l3.938 3.71a.75.75 0 11-1.04 1.08l-4.5-4.25a.75.75 0 010-1.08l4.5-4.25a.75.75 0 011.06.02z" clip-rule="evenodd" />
+                </svg>
+                <span>Home</span>
+            </a>
+
+            <h2>📊 Attendance Records</h2>
+
+            <div class="table-container">
+
+                <div class="actions">
+                    <form action="/delete-all-attendance" method="POST" style="display: inline;">
+                        <button type="submit" class="delete-btn" onclick="return confirm('Are you sure you want to delete ALL attendance records? This action is permanent and cannot be undone.');">
+                            🗑️ Delete All Records
+                        </button>
+                    </form>
+                </div>
+
+                <table>
+                    <thead>
+                        <tr>
+                            <th>#</th>
+                            <th>Roll No.</th>
+                            <th>Name</th>
+                            <th>Subject</th>
+                            <th>Period</th>
+                            <th>Date</th>
+                            <th>Time</th>
+                            <th>Checkout Time</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+                    {% if records %}
+                        {% for row in records %}
+                        <tr>
+                            <td>{{ loop.index }}</td>
+                            <td><strong>{{ row[1] }}</strong></td>
+                            <td>{{ row[0] }}</td>
+                            <td><span class="badge subject">{{ row[2] }}</span></td>
+                            <td><span class="badge period">{{ row[3] }}</span></td>
+                            <td>{{ row[4] }}</td>
+                            <td>{{ row[5] }}</td>
+                            <td>{{ row[6] }}</td>
+                            <td>
+                                <button class="delete-btn" onclick="deleteRecord('{{ row[1] }}', '{{ row[2] }}', '{{ row[3] }}', '{{ row[4] }}', '{{ row[7] }}', this)">
+                                    🗑 Delete
+                                </button>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr>
+                            <td colspan="9" class="empty-state">
+                                <p>❌ No attendance data found.</p>
+                                <p style="font-size: 14px; color: #9ca3af; margin-top: 8px;">Run a live session to record attendance.</p>
+                            </td>
+                        </tr>
+                    {% endif %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+<script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+<script>
+function deleteRecord(roll, subject, period, date, time, element) {
+    if (!confirm(`Are you sure you want to delete the attendance record for roll number ${roll}?`)) {
+        return;
+    }
+
+    fetch("/delete-attendance", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ roll, subject, period, date, time })
+    })
+    .then(res => res.json())
+    .then(data => {
+        alert(data.message);
+        if (data.status === 'success') {
+            // Remove the table row from the DOM
+            let row = element.closest('tr');
+            row.style.transition = 'opacity 0.5s ease';
+            row.style.opacity = '0';
+            setTimeout(() => row.remove(), 500);
+        }
+    })
+    .catch(err => {
+        alert("An error occurred. Could not delete the record.");
+        console.error("Delete error:", err);
+    });
+}
+</script>
+</body>
+</html>

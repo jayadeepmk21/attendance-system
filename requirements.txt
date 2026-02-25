@@ -1,0 +1,8 @@
+Flask
+dlib
+face-recognition
+mysql-connector-python
+opencv-python
+numpy
+Pillow
+APScheduler

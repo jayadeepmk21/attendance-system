@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Student Register</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+
+<body>
+    <div class="main-container">
+        <div class="glass-container page-container">
+            <a href="/home" class="back-link">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" width="20" height="20">
+                  <path fill-rule="evenodd" d="M12.79 5.23a.75.75 0 01-.02 1.06L8.832 10l3.938 3.71a.75.75 0 11-1.04 1.08l-4.5-4.25a.75.75 0 010-1.08l4.5-4.25a.75.75 0 011.06.02z" clip-rule="evenodd" />
+                </svg>
+                <span>Home</span>
+            </a>
+
+            <h2>Student Register 👤</h2>
+
+            <div class="form-box">
+
+                <!-- Student Details -->
+                <input type="text" id="name" placeholder="Student Name" required>
+                <input type="text" id="roll" placeholder="Roll Number" required>
+
+                <!-- Camera Preview -->
+                <video id="video" width="300" height="220" autoplay></video>
+
+                <!-- Hidden Canvas -->
+                <canvas id="canvas" width="300" height="220" style="display:none;"></canvas>
+
+                <br>
+
+                <!-- Buttons -->
+                <button onclick="startCamera()">Start Camera</button>
+                <button onclick="capturePhoto()">Capture Photo</button>
+                <button onclick="registerStudent()">Register Student</button>
+
+                <p id="status" class="status idle"></p>
+
+            </div>
+        </div>
+    </div>
+
+<script>
+let video = document.getElementById("video");
+let canvas = document.getElementById("canvas");
+let context = canvas.getContext("2d");
+let stream = null;
+let capturedBlob = null;
+const statusEl = document.getElementById("status");
+
+// 🔹 Start Camera (FIXED)
+async function startCamera() {
+    try {
+        // Settings se camera index
+        const camIndex = parseInt(localStorage.getItem("registerCamera") || "0");
+
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const videoDevices = devices.filter(d => d.kind === "videoinput");
+
+        if (!videoDevices[camIndex]) {
+            alert("Selected camera not found");
+            statusEl.textContent = "Selected camera not available.";
+            statusEl.className = "status stopped";
+            return;
+        }
+
+        stream = await navigator.mediaDevices.getUserMedia({
+            video: {
+                deviceId: { exact: videoDevices[camIndex].deviceId }
+            }
+        });
+
+        video.srcObject = stream;
+        statusEl.textContent = "Camera started: " + (videoDevices[camIndex].label || `Camera ${camIndex + 1}`);
+        statusEl.className = "status running";
+
+    } catch (err) {
+        alert("Camera access denied. Please allow camera permissions in your browser settings.");
+        statusEl.textContent = "Camera access denied.";
+        statusEl.className = "status stopped";
+        console.error(err);
+    }
+}
+
+// 🔹 Capture Photo
+function capturePhoto() {
+    if (!stream) {
+        alert("Start the camera first.");
+        return;
+    }
+
+    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+    canvas.toBlob(blob => {
+        capturedBlob = blob;
+        statusEl.textContent = "Photo captured successfully!";
+        statusEl.className = "status detected";
+    }, "image/jpeg");
+}
+
+// 🔹 Register Student
+function registerStudent() {
+    const name = document.getElementById("name").value;
+    const roll = document.getElementById("roll").value;
+
+    if (!name || !roll || !capturedBlob) {
+        alert("Please fill in name, roll number, and capture a photo before registering.");
+        return;
+    }
+
+    let formData = new FormData();
+    formData.append("name", name);
+    formData.append("roll", roll);
+    formData.append("photo", capturedBlob, "capture.jpg");
+
+    statusEl.textContent = "Registering student...";
+    statusEl.className = "status running";
+
+    fetch("/register", {
+        method: "POST",
+        body: formData
+    })
+    .then(res => res.json())
+    .then(data => {
+        if (data.error) {
+            statusEl.textContent = `Error: ${data.error}`;
+            statusEl.className = "status stopped";
+        } else {
+            statusEl.textContent = data.message;
+            statusEl.className = "status detected";
+        }
+
+        if (stream) {
+            stream.getTracks().forEach(track => track.stop());
+            video.srcObject = null;
+        }
+    })
+    .catch(err => {
+        statusEl.textContent = "Registration failed. Check console.";
+        statusEl.className = "status stopped";
+        console.error("Registration fetch error:", err);
+    });
+}
+</script>
+
+<script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+</body>
+</html>

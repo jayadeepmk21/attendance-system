@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Settings ⚙️</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+
+<body>
+    <div class="main-container">
+        <div class="glass-container page-container">
+            <a href="/home" class="back-link">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" width="20" height="20">
+                  <path fill-rule="evenodd" d="M12.79 5.23a.75.75 0 01-.02 1.06L8.832 10l3.938 3.71a.75.75 0 11-1.04 1.08l-4.5-4.25a.75.75 0 010-1.08l4.5-4.25a.75.75 0 011.06.02z" clip-rule="evenodd" />
+                </svg>
+                <span>Home</span>
+            </a>
+
+            <h2>Settings ⚙️</h2>
+
+            <div class="page-animate">
+                <div class="settings-box glass-box" style="padding: 30px;">
+
+                    <div class="setting-row">
+                        <span>🌙 Dark Mode</span>
+                        <label class="switch">
+                            <input type="checkbox" id="darkToggle">
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+
+                    <div class="setting-row">
+                        <span>🎓 Register Camera</span>
+                        <select id="registerCamera"></select>
+                    </div>
+
+                    <div class="setting-row">
+                        <span>📡 Live Attendance Camera</span>
+                        <select id="liveCamera"></select>
+                    </div>
+
+                    <div class="setting-row">
+                        <span>📷 Camera Resolution</span>
+                        <select id="resolution">
+                            <option value="640x480">640 x 480 (Fastest)</option>
+                            <option value="800x600">800 x 600 (Balanced)</option>
+                            <option value="1280x720">1280 x 720 (HD)</option>
+                        </select>
+                    </div>
+
+                    <div class="setting-row">
+                        <span>🧠 Face Match Tolerance</span>
+                        <div class="range-container">
+                            <input type="range" id="sensitivity" min="0.4" max="0.8" step="0.05">
+                            <span id="sensVal" class="tag"></span>
+                        </div>
+                    </div>
+                    <div class="setting-description">
+                        Lower value = Stricter matching. Higher value = More lenient.
+                        <br>Default is <b>0.6</b>.
+                    </div>
+
+                    <div class="setting-row">
+                        <span>🔐 Privacy Mode</span>
+                        <span class="tag green">Enabled</span>
+                    </div>
+
+                    <div class="setting-row">
+                        <span>💻 System Mode</span>
+                        <span class="tag blue">Offline</span>
+                    </div>
+
+                    <div class="setting-row">
+                        <span>🔄 Auto Checkout</span>
+                        <label class="switch">
+                            <input type="checkbox" id="autoCheckoutToggle">
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+                    <div class="setting-row" style="border-bottom: none;">
+                        <span>⏱️ Checkout Delay (minutes)</span>
+                        <input type="number" id="autoCheckoutDelay" min="1" value="60" class="small-input">
+                    </div>
+                </div>
+
+                <div class="button-group" style="margin-top: 25px;">
+                     <button onclick="saveAndNotify()">
+                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor" width="20" height="20" style="margin-right: 8px;">
+                          <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.857-9.809a.75.75 0 00-1.214-.882l-3.483 4.79-1.88-1.88a.75.75 0 10-1.06 1.061l2.5 2.5a.75.75 0 001.137-.089l4-5.5z" clip-rule="evenodd" />
+                        </svg>
+                        Save All Settings
+                    </button>
+                </div>
+                <p class="note">Your settings are saved automatically.<br>This button is for applying server-side changes.</p>
+            </div>
+        </div>
+    </div>
+
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const darkToggle     = document.getElementById("darkToggle");
+    const resolution     = document.getElementById("resolution");
+    const sensitivity    = document.getElementById("sensitivity");
+    const sensVal        = document.getElementById("sensVal");
+    const registerCamera = document.getElementById("registerCamera");
+    const liveCamera     = document.getElementById("liveCamera");
+    const autoCheckoutToggle = document.getElementById("autoCheckoutToggle");
+    const autoCheckoutDelay = document.getElementById("autoCheckoutDelay");
+
+    // Populate camera dropdowns
+    async function populateCameras() {
+        try {
+            const devices = await navigator.mediaDevices.enumerateDevices();
+            const videoDevices = devices.filter(d => d.kind === 'videoinput');
+            
+            registerCamera.innerHTML = '';
+            liveCamera.innerHTML = '';
+
+            if (videoDevices.length === 0) {
+                const option = new Option("No cameras found", "");
+                registerCamera.add(option);
+                liveCamera.add(option.cloneNode(true));
+                return;
+            }
+
+            videoDevices.forEach((device, index) => {
+                const option = new Option(device.label || `Camera ${index + 1}`, index);
+                registerCamera.add(option);
+                liveCamera.add(option.cloneNode(true));
+            });
+
+            // Load saved settings after populating
+            loadSettings();
+
+        } catch (err) {
+            console.error("Error enumerating devices:", err);
+            const option = new Option("Error loading cameras", "");
+            registerCamera.add(option);
+            liveCamera.add(option.cloneNode(true));
+        }
+    }
+
+    function loadSettings() {
+        // Dark Mode
+        const darkMode = localStorage.getItem("darkMode") === "true";
+        darkToggle.checked = darkMode;
+        document.body.classList.toggle("dark", darkMode);
+
+        // Cameras
+        registerCamera.value = localStorage.getItem("registerCamera") || "0";
+        liveCamera.value = localStorage.getItem("liveCamera") || "0";
+
+        // Resolution
+        resolution.value = localStorage.getItem("resolution") || "640x480";
+
+        // Sensitivity
+        const savedSensitivity = localStorage.getItem("sensitivity") || 0.6;
+        sensitivity.value = savedSensitivity;
+        sensVal.textContent = parseFloat(savedSensitivity).toFixed(2);
+
+        // Auto Checkout
+        const autoCheckoutEnabled = localStorage.getItem("autoCheckoutEnabled") === "true";
+        autoCheckoutToggle.checked = autoCheckoutEnabled;
+        autoCheckoutDelay.value = localStorage.getItem("autoCheckoutDelay") || "60";
+        autoCheckoutDelay.disabled = !autoCheckoutEnabled;
+    }
+
+    // Event Listeners
+    darkToggle.addEventListener('change', () => {
+        localStorage.setItem("darkMode", darkToggle.checked);
+        document.body.classList.toggle("dark", darkToggle.checked);
+    });
+
+    registerCamera.addEventListener('change', () => localStorage.setItem("registerCamera", registerCamera.value));
+    liveCamera.addEventListener('change', () => localStorage.setItem("liveCamera", liveCamera.value));
+    resolution.addEventListener('change', () => localStorage.setItem("resolution", resolution.value));
+    
+    sensitivity.addEventListener('input', () => {
+        const value = parseFloat(sensitivity.value).toFixed(2);
+        sensVal.textContent = value;
+        localStorage.setItem("sensitivity", value);
+    });
+
+    autoCheckoutToggle.addEventListener('change', () => {
+        const isEnabled = autoCheckoutToggle.checked;
+        localStorage.setItem("autoCheckoutEnabled", isEnabled);
+        autoCheckoutDelay.disabled = !isEnabled;
+        // Also save the current delay value when enabling/disabling
+        if(isEnabled) localStorage.setItem("autoCheckoutDelay", autoCheckoutDelay.value);
+    });
+
+    autoCheckoutDelay.addEventListener('change', () => {
+        localStorage.setItem("autoCheckoutDelay", autoCheckoutDelay.value);
+    });
+    
+    populateCameras();
+});
+
+function saveAndNotify() {
+    const settings = {
+        autoCheckoutEnabled: localStorage.getItem("autoCheckoutEnabled") === "true",
+        autoCheckoutDelay: parseInt(localStorage.getItem("autoCheckoutDelay") || "60", 10),
+    };
+
+    fetch('/save-settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(settings)
+    }).then(res => res.json()).then(data => {
+        showToast(data.message || 'Settings saved!');
+        console.log(data.message);
+    }).catch(error => {
+        showToast('Error saving settings!', true);
+        console.error('Error saving settings:', error)
+    });
+}
+
+function showToast(message, isError = false) {
+    const toast = document.getElementById("toast");
+    toast.innerText = message;
+    if(isError) {
+        toast.style.background = 'linear-gradient(135deg, #ef4444, #b91c1c)';
+    } else {
+        toast.style.background = 'linear-gradient(135deg, #22c55e, #16a34a)';
+    }
+    toast.classList.add("show");
+    setTimeout(() => {
+        toast.classList.remove("show");
+    }, 3000);
+}
+</script>
+<script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+</body>
+</html>
